@@ -122,7 +122,7 @@
                 el.style.zIndex = index + 1;
                 const leftPx = item.x * 19.2;
                 const topPx = item.y * 10.8;
-                const widthPx = item.width || 350;
+                const widthPx = item.type === 'text' ? (el.offsetWidth || 1000) : (item.width || 350);
 
                 el.style.left = leftPx + 'px';
                 el.style.top = topPx + 'px';
