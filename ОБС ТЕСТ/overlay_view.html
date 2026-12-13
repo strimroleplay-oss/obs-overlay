@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            background: transparent;
+            position: relative;
+        }
+
+        iframe,
+        a[href*="netlify"],
+        div[style*="z-index: 2147483647"] {
+            display: none !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        .item {
+            position: absolute;
+            transform-origin: center center;
+            box-sizing: border-box;
+            transition: left 0.14s linear, top 0.14s linear, width 0.14s linear, transform 0.14s linear;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="canvas"></div>
+
+    <script>
+        const SUPABASE_URL = "https://haedwgaovrzzfdrhedjy.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZWR3Z2FvdnJ6emZkcmhlZGp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2ODgzODgsImV4cCI6MjExMjI2NDM4OH0.WFBJ9Pw7xop6_nI73Qmazj4NpJNT9aSHfcPycuvo_Yk";
+
+        const canvas = document.getElementById('canvas');
+        const domMap = new Map();
+        const playedTriggers = new Map();
+        let lastJson = "";
+
+        async function sync() {
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/overlay_state?id=eq.1&select=items`, {
+                    headers: {
+                        "apikey": SUPABASE_KEY,
+                        "Authorization": `Bearer ${SUPABASE_KEY}`
+                    }
+                });
+                if (res.ok) {
+                    const rows = await res.json();
+                    if (Array.isArray(rows) && rows[0]) {
+                        const items = Array.isArray(rows[0].items) ? rows[0].items : [];
+                        const jsonStr = JSON.stringify(items);
+                        if (jsonStr !== lastJson) {
+                            lastJson = jsonStr;
+                            render(items);
+                        }
+                    }
+                }
+            } catch (e) { }
+            setTimeout(sync, 250);
+        }
+
+        function render(items) {
+            const currentIds = new Set(items.map(i => i.id));
+
+            for (const [id, entry] of domMap.entries()) {
+                if (!currentIds.has(id)) {
+                    if (entry.pause) entry.pause();
+                    if (entry.remove) entry.remove();
+                    domMap.delete(id);
+                }
+            }
+
+            items.forEach((item, index) => {
+                if (item.type === 'audio' || item.type === 'voice') {
+                    const trigger = item.playTrigger || 0;
+                    if (trigger && playedTriggers.get(item.id) !== trigger) {
+                        playedTriggers.set(item.id, trigger);
+                        const prev = domMap.get(item.id);
+                        if (prev && prev.pause) prev.pause();
+                        const snd = new Audio(item.url);
+                        snd.volume = 1.0;
+                        snd.play().catch(() => { });
+                        domMap.set(item.id, snd);
+                    }
+                    return;
+                }
+
+                let el = domMap.get(item.id);
+
+                if (!el) {
+                    if (item.type === 'text') {
+                        el = document.createElement('div');
+                        el.style.fontWeight = 'bold';
+                        el.style.whiteSpace = 'nowrap';
+                    } else if (item.type === 'image' || item.type === 'drawing') {
+                        el = document.createElement('img');
+                        el.src = item.url;
+                    } else if (item.type === 'video') {
+                        el = document.createElement('video');
+                        el.src = item.url;
+                        el.autoplay = true;
+                        el.loop = true;
+                        el.muted = false;
+                        el.volume = 1.0;
+                    }
+                    el.className = 'item';
+                    canvas.appendChild(el);
+                    domMap.set(item.id, el);
+                }
+
+                if ((item.type === 'image' || item.type === 'drawing') && item.url && el.src !== item.url) {
+                    el.src = item.url;
+                }
+
+                el.style.zIndex = index + 1;
+                const leftPx = item.x * 19.2;
+                const topPx = item.y * 10.8;
+                const widthPx = item.width || 350;
+
+                el.style.left = leftPx + 'px';
+                el.style.top = topPx + 'px';
+                el.style.transform = `rotate(${item.rotation || 0}deg)`;
+
+                if (item.type === 'text') {
+                    el.innerText = item.content;
+                    el.style.color = item.color || '#ffffff';
+                    el.style.fontFamily = item.font || 'Arial';
+                    el.style.fontSize = (item.size || 60) + 'px';
+                    el.style.webkitTextStroke = item.stroke > 0
+                        ? `${item.stroke}px ${item.strokeColor || '#000000'}`
+                        : '0px';
+                } else {
+                    el.style.width = widthPx + 'px';
+                }
+
+                const outOfScreen = (leftPx + widthPx <= 0) || (leftPx >= 1920) || (topPx + 200 <= 0) || (topPx >= 1080);
+                const isHidden = !!item.hidden || outOfScreen;
+
+                el.style.display = isHidden ? 'none' : 'block';
+                if (item.type === 'video') {
+                    if (isHidden && !el.paused) el.pause();
+                    else if (!isHidden && el.paused) el.play().catch(() => { });
+                }
+            });
+        }
+
+        sync();
+    </script>
+</body>
+
+</html>

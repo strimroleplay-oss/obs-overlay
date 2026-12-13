@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Редактор сцены (Облако)</title>
+    <style>
+        body {
+            background-color: #18191c;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            margin: 10px;
+            user-select: none;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button,
+        select,
+        input,
+        .file-btn {
+            background: #2f333d;
+            color: white;
+            border: 1px solid #4a4f5d;
+            padding: 5px 9px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: inline-block;
+        }
+
+        button,
+        .file-btn {
+            cursor: pointer;
+        }
+
+        button:hover,
+        .file-btn:hover {
+            background: #434857;
+        }
+
+        .active-tool {
+            background: #e17055 !important;
+            border-color: #fab1a0 !important;
+            font-weight: bold;
+        }
+
+        .rec-btn {
+            background: #6c5ce7;
+            border-color: #a29bfe;
+            font-weight: bold;
+        }
+
+        .rec-btn.recording {
+            background: #d63031;
+            border-color: #ff7675;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .stream-bar {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+            align-items: center;
+            background: #22252b;
+            padding: 5px 8px;
+            border-radius: 4px;
+            border: 1px solid #333;
+            font-size: 11px;
+            flex-wrap: wrap;
+        }
+
+        .stream-bar input {
+            width: 140px;
+            padding: 3px 6px;
+        }
+
+        .stream-bar select {
+            padding: 3px 6px;
+        }
+
+        #text-settings,
+        #paint-settings {
+            display: none;
+            background: #272a30;
+            padding: 8px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            border: 1px solid #6c5ce7;
+        }
+
+        #paint-settings {
+            border-color: #e17055;
+        }
+
+        label {
+            font-size: 11px;
+            color: #ccc;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .file-btn {
+            font-size: 12px;
+            color: #fff;
+        }
+
+        input[type="color"] {
+            padding: 0;
+            width: 24px;
+            height: 24px;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[type="number"] {
+            width: 45px;
+        }
+
+        .apply-btn {
+            background: #00b894;
+            border-color: #00a884;
+            color: #fff;
+            font-weight: bold;
+            margin-left: auto;
+        }
+
+        .apply-btn:hover {
+            background: #00cec9;
+        }
+
+        #workspace {
+            width: 100%;
+            height: 360px;
+            background-color: #111215;
+            background-image: radial-gradient(#2a2d35 1px, transparent 1px);
+            background-size: 16px 16px;
+            border: 1px solid #333;
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+
+        #stage-container {
+            width: 58%;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border: 2px dashed #6c5ce7;
+            position: relative;
+            overflow: visible;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+            pointer-events: none;
+            transform-origin: center center;
+        }
+
+        #stream-img,
+        #stream-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.85;
+            display: none;
+        }
+
+        #stream-img {
+            object-fit: cover;
+        }
+
+        #paint-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 850;
+            display: none;
+            cursor: crosshair;
+            pointer-events: auto;
+        }
+
+        #stage-label {
+            position: absolute;
+            top: -20px;
+            left: -2px;
+            background: #6c5ce7;
+            color: #fff;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 3px 3px 0 0;
+            font-weight: bold;
+            z-index: 999;
+        }
+
+        #zoom-badge {
+            position: absolute;
+            bottom: 6px;
+            right: 8px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #aaa;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        #status-badge {
+            position: absolute;
+            bottom: 6px;
+            left: 8px;
+            background: rgba(0, 184, 148, 0.25);
+            color: #00cec9;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            pointer-events: none;
+            max-width: 70%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            z-index: 999;
+        }
+
+        .draggable {
+            position: absolute;
+            cursor: grab;
+            border: 1px solid transparent;
+            box-sizing: border-box;
+            pointer-events: auto;
+            transform-origin: center center;
+        }
+
+        .draggable.hidden-layer {
+            opacity: 0.35;
+        }
+
+        .draggable.selected {
+            border: 1px dashed #a29bfe;
+            background: rgba(108, 92, 231, 0.15);
+        }
+
+        .draggable:active {
+            cursor: grabbing;
+        }
+
+        .resizer {
+            width: 10px;
+            height: 10px;
+            background: #6c5ce7;
+            border: 1px solid #fff;
+            position: absolute;
+            right: -5px;
+            bottom: -5px;
+            cursor: nwse-resize;
+            display: none;
+        }
+
+        .rotator {
+            width: 12px;
+            height: 12px;
+            background: #00cec9;
+            border: 1px solid #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            cursor: grab;
+            display: none;
+        }
+
+        .rotator::after {
+            content: '';
+            position: absolute;
+            width: 1px;
+            height: 8px;
+            background: #00cec9;
+            top: 12px;
+            left: 5px;
+        }
+
+        .draggable.selected .resizer,
+        .draggable.selected .rotator {
+            display: block;
+        }
+
+        .layer-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #2b2e33;
+            padding: 5px 10px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .layer-item.active {
+            border-left: 3px solid #6c5ce7;
+            background: #343840;
+        }
+
+        .layer-item.is-hidden span {
+            opacity: 0.45;
+            text-decoration: line-through;
+        }
+
+        .layer-controls {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: #3a3f4b;
+            border: 1px solid #555;
+            padding: 2px 6px;
+            font-size: 11px;
+            border-radius: 3px;
+        }
+
+        .icon-btn:hover {
+            background: #505768;
+        }
+
+        .icon-btn.play-btn {
+            background: #00b894;
+            border-color: #00a884;
+            font-weight: bold;
+        }
+
+        .icon-btn.eye-off {
+            background: #1e2024;
+            color: #777;
+        }
+
+        .del-btn {
+            background: #d63031;
+            border: none;
+            padding: 2px 6px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="auth-screen"
+        style="position:fixed; inset:0; background:#111215; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+        <div style="font-size:16px; font-weight:bold; color:#a29bfe;">🔒 Доступ только для модераторов</div>
+        <input type="password" id="pinInput" placeholder="Введите пароль"
+            style="padding:8px 12px; font-size:14px; width:200px; text-align:center;"
+            onkeydown="if(event.key==='Enter') checkPin()">
+        <button type="button" onclick="checkPin()"
+            style="background:#6c5ce7; border:none; padding:8px 20px; font-weight:bold;">Войти</button>
+    </div>
+
+    <div class="toolbar">
+        <button type="button" onclick="addText()">+ Текст</button>
+        <label class="file-btn">+ Картинка
+            <input type="file" accept="image/*" style="display:none" onchange="handleFileSelect(this, 'image')">
+        </label>
+        <label class="file-btn">+ Видео
+            <input type="file" accept="video/*" style="display:none" onchange="handleFileSelect(this, 'video')">
+        </label>
+        <label class="file-btn">+ Звук
+            <input type="file" accept="audio/*" style="display:none" onchange="handleFileSelect(this, 'audio')">
+        </label>
+        <button type="button" id="btnPaint" onclick="togglePaintMode()">✏️ Рисовать</button>
+        <button type="button" id="btnRec" class="rec-btn" onclick="toggleVoiceRecord()">🎤 Голос</button>
+        <button type="button" onclick="resetZoom()">Сброс зума</button>
+        <button type="button" onclick="clearAll()" style="background:#8b0000;">Очистить</button>
+    </div>
+
+    <div id="paint-settings">
+        <label>Цвет кисти: <input type="color" id="brushColor" value="#ff0000" onchange="setEraser(false)"></label>
+        <label>Толщина: <input type="range" id="brushSize" min="2" max="40" value="8" style="width:80px;"></label>
+        <button type="button" id="btnEraser" onclick="setEraser(!isEraser)">🧽 Ластик</button>
+        <button type="button" onclick="clearCanvasOnly()">Очистить холст</button>
+        <button type="button" class="apply-btn" onclick="finishPaint()">✅ Готово (На стрим)</button>
+    </div>
+
+    <div class="stream-bar">
+        <span>Фон:</span>
+        <select id="streamPlatform" onchange="updateStreamBg()">
+            <option value="twitch">Twitch</option>
+            <option value="youtube">YouTube (ID)</option>
+            <option value="kick">Kick</option>
+        </select>
+        <input type="text" id="streamChannel" placeholder="Ник канала или ID" onchange="updateStreamBg()">
+        <button type="button" onclick="updateStreamBg()">Показать</button>
+        <button type="button" id="btnPlayerClick" onclick="togglePlayerInteract()">🖱 Клик по плееру</button>
+        <label class="file-btn" style="padding:3px 7px; font-size:11px;">🖼 Скрин сцены
+            <input type="file" accept="image/*" style="display:none" onchange="uploadBgScreenshot(this)">
+        </label>
+    </div>
+    <div id="text-settings">
+        <input type="text" id="txtContent" placeholder="Текст" oninput="updateTextProp('content', this.value)">
+        <label>Шрифт:
+            <select id="txtFont" onchange="updateTextProp('font', this.value)">
+                <option value="Arial">Arial</option>
+                <option value="Impact">Impact</option>
+                <option value="Verdana">Verdana</option>
+                <option value="Comic Sans MS">Comic Sans</option>
+                <option value="Courier New">Courier</option>
+            </select>
+        </label>
+        <label>Цвет: <input type="color" id="txtColor" oninput="updateTextProp('color', this.value)"
+                onchange="updateTextProp('color', this.value)"></label>
+        <label>Обводка: <input type="number" id="txtStroke" min="0" max="15"
+                oninput="updateTextProp('stroke', Number(this.value))"></label>
+        <label>Цвет обв.: <input type="color" id="txtStrokeColor" oninput="updateTextProp('strokeColor', this.value)"
+                onchange="updateTextProp('strokeColor', this.value)"></label>
+        <button type="button" class="apply-btn" onclick="applyTextSettings()">Применить</button>
+    </div>
+
+    <div id="workspace" onmousedown="deselect(event)">
+        <div id="stage-container">
+            <div id="stage-label">Сейф-зона (Стрим)</div>
+            <img id="stream-img">
+            <iframe id="stream-bg" allowfullscreen></iframe>
+            <canvas id="paint-canvas" width="1920" height="1080"></canvas>
+        </div>
+        <div id="status-badge">Подключение...</div>
+        <div id="zoom-badge">Зум: 100%</div>
+    </div>
+
+    <div id="layers-list"></div>
+
+    <script>
+        const SECRET_PIN = "07031991"; // Пароль для входа (поменяй на свой)
+        function checkPin() {
+            const val = document.getElementById('pinInput').value.trim();
+            if (val === SECRET_PIN) {
+                localStorage.setItem('obs_mod_pin', val);
+                document.getElementById('auth-screen').style.display = 'none';
+            } else {
+                alert("Неверный пароль!");
+            }
+        }
+        if (localStorage.getItem('obs_mod_pin') === SECRET_PIN) {
+            document.getElementById('auth-screen').style.display = 'none';
+        }
+
+        const SUPABASE_URL = "https://haedwgaovrzzfdrhedjy.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZWR3Z2FvdnJ6emZkcmhlZGp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2ODgzODgsImV4cCI6MjExMjI2NDM4OH0.WFBJ9Pw7xop6_nI73Qmazj4NpJNT9aSHfcPycuvo_Yk";
+
+        let items = [];
+        let selectedId = null;
+        let zoomLevel = 1.0;
+        let isDragging = false;
+        let lastCloudJson = "";
+        let isRecording = false;
+        let audioCtx = null;
+        let recStream = null;
+        let recSamples = [];
+        let recProcessor = null;
+        let playerInteractive = false;
+        let paintMode = false;
+        let isPainting = false;
+        let isEraser = false;
+        const workspace = document.getElementById('workspace');
+        const stage = document.getElementById('stage-container');
+        const zoomBadge = document.getElementById('zoom-badge');
+        const statusBadge = document.getElementById('status-badge');
+        const layersList = document.getElementById('layers-list');
+        const textSettings = document.getElementById('text-settings');
+        const paintSettings = document.getElementById('paint-settings');
+        const paintCanvas = document.getElementById('paint-canvas');
+        const pCtx = paintCanvas.getContext('2d');
+        const streamImg = document.getElementById('stream-img');
+        const streamBg = document.getElementById('stream-bg');
+        const streamPlatform = document.getElementById('streamPlatform');
+        const streamChannel = document.getElementById('streamChannel');
+
+        // Логика рисования как в Paint
+        function togglePaintMode() {
+            paintMode = !paintMode;
+            const btn = document.getElementById('btnPaint');
+            btn.classList.toggle('active-tool', paintMode);
+            paintSettings.style.display = paintMode ? 'flex' : 'none';
+            paintCanvas.style.display = paintMode ? 'block' : 'none';
+            stage.style.pointerEvents = paintMode ? 'auto' : 'none';
+            if (paintMode) {
+                selectItem(null);
+                pCtx.clearRect(0, 0, 1920, 1080);
+                statusBadge.innerText = "Режим рисования: рисуй прямо в рамке!";
+            }
+        }
+
+        function setEraser(val) {
+            isEraser = val;
+            document.getElementById('btnEraser').classList.toggle('active-tool', isEraser);
+        }
+
+        function clearCanvasOnly() {
+            pCtx.clearRect(0, 0, 1920, 1080);
+        }
+
+        function getCanvasCoords(e) {
+            const rect = paintCanvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - rect.left) * (1920 / rect.width),
+                y: (e.clientY - rect.top) * (1080 / rect.height)
+            };
+        }
+
+        paintCanvas.addEventListener('mousedown', e => {
+            if (!paintMode) return;
+            e.stopPropagation();
+            isPainting = true;
+            const pos = getCanvasCoords(e);
+            pCtx.beginPath();
+            pCtx.moveTo(pos.x, pos.y);
+            pCtx.lineCap = 'round';
+            pCtx.lineJoin = 'round';
+            pCtx.lineWidth = Number(document.getElementById('brushSize').value) * 2;
+            if (isEraser) {
+                pCtx.globalCompositeOperation = 'destination-out';
+            } else {
+                pCtx.globalCompositeOperation = 'source-over';
+                pCtx.strokeStyle = document.getElementById('brushColor').value;
+            }
+        });
+
+        paintCanvas.addEventListener('mousemove', e => {
+            if (!isPainting) return;
+            const pos = getCanvasCoords(e);
+            pCtx.lineTo(pos.x, pos.y);
+            pCtx.stroke();
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isPainting) {
+                isPainting = false;
+                pCtx.closePath();
+            }
+        });
+
+        async function finishPaint() {
+            paintCanvas.toBlob(async blob => {
+                if (blob) {
+                    await uploadBlobToCloud(blob, 'drawing', 'Рисунок Paint', 'png');
+                    // Растягиваем рисунок на весь экран 1920x1080 в координатах 0,0
+                    const last = items[items.length - 1];
+                    if (last && last.type === 'drawing') {
+                        last.x = 0; last.y = 0; last.width = 1920;
+                        await saveItems();
+                        renderAll();
+                    }
+                }
+                pCtx.clearRect(0, 0, 1920, 1080);
+                if (paintMode) togglePaintMode();
+            }, 'image/png');
+        }
+        function authHeaders(extra = {}) {
+            const key = SUPABASE_KEY.replace(/[^\x21-\x7E]/g, "");
+            return {"apikey": key, "Authorization": `Bearer ${key}`, ...extra};
+        }
+
+        async function uploadBgScreenshot(inputEl) {
+            const file = inputEl.files[0];
+            if (!file) return;
+            statusBadge.innerText = "Загрузка фона сцены...";
+            const ext = file.name.split('.').pop();
+            const fileName = `bg_scene_${Date.now()}.${ext}`;
+            const res = await fetch(`${SUPABASE_URL}/storage/v1/object/media/${fileName}`, {
+                method: "POST",
+                headers: authHeaders({"Content-Type": file.type}),
+                body: file
+            });
+            if (res.ok) {
+                const url = `${SUPABASE_URL}/storage/v1/object/public/media/${fileName}`;
+                localStorage.setItem('obs_bg_img', url);
+                streamChannel.value = "";
+                updateStreamBg();
+                statusBadge.innerText = "Фон сцены обновлен!";
+            }
+            inputEl.value = '';
+        }
+
+        function updateStreamBg() {
+            const plat = streamPlatform.value;
+            const ch = streamChannel.value.trim();
+            localStorage.setItem('obs_stream_plat', plat);
+            localStorage.setItem('obs_stream_ch', ch);
+
+            if (!ch) {
+                streamBg.src = "";
+                streamBg.style.display = "none";
+                const bgImg = localStorage.getItem('obs_bg_img');
+                if (bgImg) {
+                    streamImg.src = bgImg;
+                    streamImg.style.display = "block";
+                } else {
+                    streamImg.style.display = "none";
+                }
+                return;
+            }
+
+            streamImg.style.display = "none";
+            streamBg.style.display = "block";
+            const host = window.location.hostname || "coruscating-llama-028c49.netlify.app";
+
+            if (plat === 'twitch') {
+                streamBg.src = "https://" + "player.twitch.tv/" + `?channel=${encodeURIComponent(ch)}&parent=${host}&muted=true`;
+            } else if (plat === 'youtube') {
+                streamBg.src = "https://" + "https://youtube.com" + `${encodeURIComponent(ch)}?autoplay=1&mute=1&controls=0`;
+            } else if (plat === 'kick') {
+                streamBg.src = "https://" + "https://kick.com" + `${encodeURIComponent(ch)}?muted=true`;
+            }
+        }
+
+        function togglePlayerInteract() {
+            playerInteractive = !playerInteractive;
+            const btn = document.getElementById('btnPlayerClick');
+            stage.style.pointerEvents = playerInteractive ? 'auto' : 'none';
+            streamBg.style.pointerEvents = playerInteractive ? 'auto' : 'none';
+            streamBg.style.zIndex = playerInteractive ? '900' : '0';
+            stage.querySelectorAll('.draggable').forEach(el => {
+                el.style.pointerEvents = playerInteractive ? 'none' : 'auto';
+            });
+            btn.style.background = playerInteractive ? '#00b894' : '#2f333d';
+            btn.innerText = playerInteractive ? '✅ Готово (Вернуть слои)' : '🖱 Клик по плееру';
+        }
+
+        streamPlatform.value = localStorage.getItem('obs_stream_plat') || 'twitch';
+        streamChannel.value = localStorage.getItem('obs_stream_ch') || '';
+        updateStreamBg();
+
+        workspace.addEventListener('wheel', function (e) {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 0.1 : -0.1;
+            zoomLevel = Math.min(1.6, Math.max(0.3, zoomLevel + delta));
+            applyZoom();
+        }, {passive: false});
+
+        function applyZoom() {
+            stage.style.transform = `scale(${zoomLevel})`;
+            zoomBadge.innerText = `Зум: ${Math.round(zoomLevel * 100)}%`;
+        }
+
+        function resetZoom() {
+            zoomLevel = 1.0;
+            applyZoom();
+        }
+
+        async function saveItems() {
+            statusBadge.innerText = "Сохранение...";
+            lastCloudJson = JSON.stringify(items);
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/overlay_state?id=eq.1`, {
+                    method: "PATCH",
+                    headers: authHeaders({"Content-Type": "application/json", "Prefer": "return=minimal"}),
+                    body: JSON.stringify({items: items})
+                });
+                statusBadge.innerText = res.ok ? "Синхронизировано" : `Ошибка БД: ${res.status}`;
+            } catch (e) {
+                statusBadge.innerText = "Ошибка сети: " + e.message;
+            }
+        }
+
+        async function pollCloud() {
+            if (!isDragging && !isPainting) {
+                try {
+                    const res = await fetch(`${SUPABASE_URL}/rest/v1/overlay_state?id=eq.1&select=items`, {
+                        headers: authHeaders()
+                    });
+                    if (res.ok) {
+                        const rows = await res.json();
+                        if (Array.isArray(rows) && rows[0]) {
+                            const raw = rows[0].items;
+                            const cloudItems = Array.isArray(raw) ? raw : [];
+                            const str = JSON.stringify(cloudItems);
+                            if (str !== lastCloudJson) {
+                                lastCloudJson = str;
+                                items = cloudItems;
+                                renderAll();
+                            }
+                            if (statusBadge.innerText === "Подключение...") {
+                                statusBadge.innerText = "Облако подключено";
+                            }
+                        }
+                    } else {
+                        statusBadge.innerText = `Ошибка чтения: ${res.status}`;
+                    }
+                } catch (e) {
+                    statusBadge.innerText = "Ошибка сети: " + e.message;
+                }
+            }
+            setTimeout(pollCloud, 1000);
+        }
+        function encodeWAV(samples, sampleRate) {
+            const buffer = new ArrayBuffer(44 + samples.length * 2);
+            const view = new DataView(buffer);
+            const writeStr = (off, str) => {for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));};
+            writeStr(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); writeStr(8, 'WAVE');
+            writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+            writeStr(36, 'data'); view.setUint32(40, samples.length * 2, true);
+            let offset = 44;
+            for (let i = 0; i < samples.length; i++, offset += 2) {
+                const s = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return new Blob([view], {type: 'audio/wav'});
+        }
+
+        async function toggleVoiceRecord() {
+            const btn = document.getElementById('btnRec');
+            if (isRecording) {
+                isRecording = false; recProcessor.disconnect(); recStream.getTracks().forEach(t => t.stop());
+                const totalLen = recSamples.reduce((acc, arr) => acc + arr.length, 0);
+                const merged = new Float32Array(totalLen);
+                let off = 0;
+                for (const arr of recSamples) {merged.set(arr, off); off += arr.length;}
+                const wavBlob = encodeWAV(merged, audioCtx.sampleRate);
+                audioCtx.close(); btn.classList.remove('recording'); btn.innerText = "🎤 Голос";
+                await uploadBlobToCloud(wavBlob, 'voice', 'Голосовое (WAV)', 'wav');
+                return;
+            }
+            try {
+                recStream = await navigator.mediaDevices.getUserMedia({audio: true});
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(recStream);
+                recProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+                recSamples = [];
+                recProcessor.onaudioprocess = e => {if (isRecording) recSamples.push(new Float32Array(e.inputBuffer.getChannelData(0)));};
+                source.connect(recProcessor); recProcessor.connect(audioCtx.destination);
+                isRecording = true; btn.classList.add('recording'); btn.innerText = "⏹ Стоп (Отправить)";
+                statusBadge.innerText = "Идет запись голоса...";
+            } catch (err) {alert("Нет доступа к микрофону.");}
+        }
+
+        async function uploadBlobToCloud(fileOrBlob, mediaType, displayName, ext) {
+            if (!Array.isArray(items)) items = [];
+            const id = Date.now();
+            const fileName = `${id}.${ext}`;
+            statusBadge.innerText = "Загрузка в облако...";
+            try {
+                const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/media/${fileName}`, {
+                    method: "POST",
+                    headers: authHeaders({"Content-Type": fileOrBlob.type || "application/octet-stream"}),
+                    body: fileOrBlob
+                });
+                if (!uploadRes.ok) throw new Error(`Код ${uploadRes.status}`);
+                const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/media/${fileName}`;
+                items.push({
+                    id: id, type: mediaType, name: displayName, url: publicUrl, fileName: fileName,
+                    playTrigger: (mediaType === 'voice') ? Date.now() : 0, rotation: 0, hidden: false, x: -30, y: 20, width: 350
+                });
+                if (mediaType !== 'audio' && mediaType !== 'voice') selectedId = id;
+                await saveItems(); renderAll();
+            } catch (err) {statusBadge.innerText = "Ошибка: " + err.message;}
+        }
+
+        async function handleFileSelect(inputEl, mediaType) {
+            const file = inputEl.files[0];
+            if (!file) return;
+            const ext = file.name.split('.').pop();
+            const prefix = mediaType === 'image' ? 'Картинка: ' : (mediaType === 'video' ? 'Видео: ' : 'Звук: ');
+            await uploadBlobToCloud(file, mediaType, prefix + file.name, ext);
+            inputEl.value = '';
+        }
+
+        function renderAll() {renderStage(); renderLayers(); updateSettingsPanel();}
+        function selectItem(id) {
+            selectedId = id;
+            stage.querySelectorAll('.draggable').forEach(el => el.classList.toggle('selected', Number(el.dataset.id) === id));
+            renderLayers(); updateSettingsPanel();
+        }
+        function deselect(e) {if (e.target === workspace || e.target === stage) selectItem(null);}
+        function applyTextSettings() {saveItems(); selectItem(null);}
+        function playAudioItem(id, e) {
+            e.stopPropagation();
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            item.playTrigger = Date.now(); saveItems(); statusBadge.innerText = "Звук отправлен в OBS!";
+        }
+        function moveLayer(id, dir, e) {
+            e.stopPropagation();
+            const idx = items.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            const newIdx = idx + dir;
+            if (newIdx < 0 || newIdx >= items.length) return;
+            const temp = items[idx]; items[idx] = items[newIdx]; items[newIdx] = temp;
+            saveItems(); renderAll();
+        }
+        function toggleVisibility(id, e) {
+            e.stopPropagation();
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            item.hidden = !item.hidden; saveItems(); renderAll();
+        }
+        function updateSettingsPanel() {
+            const item = items.find(i => i.id === selectedId);
+            if (item && item.type === 'text') {
+                textSettings.style.display = 'flex';
+                document.getElementById('txtContent').value = item.content;
+                document.getElementById('txtFont').value = item.font || 'Arial';
+                document.getElementById('txtColor').value = item.color || '#ffffff';
+                document.getElementById('txtStroke').value = item.stroke || 0;
+                document.getElementById('txtStrokeColor').value = item.strokeColor || '#000000';
+            } else {textSettings.style.display = 'none';}
+        }
+        function updateTextProp(prop, val) {
+            const item = items.find(i => i.id === selectedId);
+            if (!item) return;
+            item[prop] = val;
+            if (prop === 'content') item.name = 'Текст: ' + val.slice(0, 15);
+            const wrapper = stage.querySelector(`.draggable[data-id="${item.id}"]`);
+            if (wrapper) {
+                const el = wrapper.querySelector('.content-node');
+                const scale = stage.clientWidth / 1920;
+                el.innerText = item.content; el.style.color = item.color || '#fff'; el.style.fontFamily = item.font || 'Arial';
+                el.style.webkitTextStroke = item.stroke > 0 ? `${item.stroke * scale}px ${item.strokeColor || '#000'}` : '0px';
+            }
+            renderLayers();
+        }
+        function addText() {
+            if (!Array.isArray(items)) items = [];
+            const id = Date.now();
+            items.push({id: id, type: 'text', name: 'Текст: Новый текст', content: 'Новый текст', font: 'Impact', color: '#ffffff', stroke: 2, strokeColor: '#000000', size: 70, rotation: 0, hidden: false, x: -30, y: 15});
+            selectedId = id; saveItems(); renderAll();
+        }
+        function deleteCloudFile(fileName) {
+            if (!fileName) return;
+            fetch(`${SUPABASE_URL}/storage/v1/object/media/${fileName}`, {method: "DELETE", headers: authHeaders()}).catch(() => { });
+        }
+        function deleteItem(id, e) {
+            e.stopPropagation();
+            const item = items.find(i => i.id === id);
+            if (item && item.fileName) deleteCloudFile(item.fileName);
+            items = items.filter(i => i.id !== id);
+            if (selectedId === id) selectedId = null;
+            saveItems(); renderAll();
+        }
+        function clearAll() {
+            if (confirm("Удалить все элементы со сцены?")) {
+                items.forEach(i => {if (i.fileName) deleteCloudFile(i.fileName);});
+                items = []; selectedId = null; saveItems(); renderAll();
+            }
+        }
+        function renderStage() {
+            stage.querySelectorAll('.draggable').forEach(el => el.remove());
+            const scale = stage.clientWidth / 1920;
+            items.forEach((item, index) => {
+                if (item.type === 'audio' || item.type === 'voice') return;
+                const wrapper = document.createElement('div');
+                wrapper.className = 'draggable' + (item.id === selectedId ? ' selected' : '') + (item.hidden ? ' hidden-layer' : '');
+                wrapper.dataset.id = item.id;
+                wrapper.style.left = item.x + '%'; wrapper.style.top = item.y + '%'; wrapper.style.zIndex = index + 1;
+                wrapper.style.transform = `rotate(${item.rotation || 0}deg)`;
+                let el;
+                if (item.type === 'text') {
+                    el = document.createElement('div'); el.innerText = item.content; el.style.color = item.color || '#fff'; el.style.fontFamily = item.font || 'Arial';
+                    el.style.fontSize = ((item.size || 70) * scale) + 'px'; el.style.fontWeight = 'bold'; el.style.whiteSpace = 'nowrap';
+                    if (item.stroke > 0) el.style.webkitTextStroke = `${item.stroke * scale}px ${item.strokeColor || '#000'}`;
+                } else if (item.type === 'image' || item.type === 'drawing') {
+                    el = document.createElement('img');
+                    el.src = item.url;
+                    el.style.width = ((item.width || 350) * scale) + 'px';
+                    el.style.display = 'block';
+                    el.draggable = false;
+                } else if (item.type === 'video') {
+                    el = document.createElement('video');
+                    el.src = item.url;
+                    el.autoplay = true;
+                    el.loop = true;
+                    el.muted = true;
+                    el.style.width = ((item.width || 400) * scale) + 'px';
+                    el.style.display = 'block';
+                }
+                el.classList.add('content-node');
+
+                const rotator = document.createElement('div');
+                rotator.className = 'rotator';
+                rotator.onmousedown = function (e) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    isDragging = true;
+                    const rect = wrapper.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2;
+                    const cy = rect.top + rect.height / 2;
+
+                    document.onmousemove = ev => {
+                        item.rotation = Math.round(Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI) + 90);
+                        wrapper.style.transform = `rotate(${item.rotation}deg)`;
+                    };
+                    document.onmouseup = () => {
+                        isDragging = false;
+                        saveItems();
+                        document.onmousemove = null;
+                        document.onmouseup = null;
+                    };
+                };
+
+                const resizer = document.createElement('div');
+                resizer.className = 'resizer';
+                resizer.onmousedown = function (e) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    isDragging = true;
+                    const sx = e.clientX;
+                    const sv = item.type === 'text' ? (item.size || 70) : (item.width || 350);
+
+                    document.onmousemove = ev => {
+                        const dx = (ev.clientX - sx) / (scale * zoomLevel);
+                        if (item.type === 'text') {
+                            item.size = Math.max(15, sv + dx * 0.5);
+                            el.style.fontSize = (item.size * scale) + 'px';
+                        } else {
+                            item.width = Math.max(40, sv + dx);
+                            el.style.width = (item.width * scale) + 'px';
+                        }
+                    };
+                    document.onmouseup = () => {
+                        isDragging = false;
+                        saveItems();
+                        document.onmousemove = null;
+                        document.onmouseup = null;
+                    };
+                };
+
+                wrapper.onmousedown = function (e) {
+                    if (e.target === resizer || e.target === rotator) return;
+                    e.stopPropagation();
+                    isDragging = true;
+                    if (selectedId !== item.id) selectItem(item.id);
+
+                    const sx = e.clientX;
+                    const sy = e.clientY;
+                    const ox = item.x;
+                    const oy = item.y;
+                    let lastLiveSync = 0;
+
+                    document.onmousemove = ev => {
+                        item.x = Math.max(-100, Math.min(200, ox + ((ev.clientX - sx) / (stage.clientWidth * zoomLevel)) * 100));
+                        item.y = Math.max(-100, Math.min(200, oy + ((ev.clientY - sy) / (stage.clientHeight * zoomLevel)) * 100));
+                        wrapper.style.left = item.x + '%';
+                        wrapper.style.top = item.y + '%';
+
+                        const now = Date.now();
+                        if (now - lastLiveSync > 5) {
+                            lastLiveSync = now;
+                            saveItems();
+                        }
+                    };
+                    document.onmouseup = () => {
+                        isDragging = false;
+                        saveItems();
+                        document.onmousemove = null;
+                        document.onmouseup = null;
+                    };
+                };
+
+                wrapper.appendChild(el);
+                wrapper.appendChild(rotator);
+                wrapper.appendChild(resizer);
+                stage.appendChild(wrapper);
+            });
+        }
+
+        function renderLayers() {
+            layersList.innerHTML = '';
+            items.slice().reverse().forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'layer-item'
+                    + (item.id === selectedId ? ' active' : '')
+                    + (item.hidden ? ' is-hidden' : '');
+                div.onclick = () => selectItem(item.id);
+
+                if (item.type === 'audio' || item.type === 'voice') {
+                    div.innerHTML = `
+                        <span>🔊 ${item.name}</span>
+                        <div class="layer-controls">
+                            <button class="icon-btn play-btn" onclick="playAudioItem(${item.id}, event)">▶ Играть</button>
+                            <button class="del-btn" onclick="deleteItem(${item.id}, event)">X</button>
+                        </div>
+                    `;
+                } else {
+                    div.innerHTML = `
+                        <span>${item.name}</span>
+                        <div class="layer-controls">
+                            <button class="icon-btn" onclick="moveLayer(${item.id}, 1, event)">↑</button>
+                            <button class="icon-btn" onclick="moveLayer(${item.id}, -1, event)">↓</button>
+                            <button class="icon-btn ${item.hidden ? 'eye-off' : ''}" onclick="toggleVisibility(${item.id}, event)">👁</button>
+                            <button class="del-btn" onclick="deleteItem(${item.id}, event)">X</button>
+                        </div>
+                    `;
+                }
+                layersList.appendChild(div);
+            });
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Delete' && selectedId !== null && document.activeElement.tagName !== 'INPUT') {
+                deleteItem(selectedId, e);
+            }
+        });
+
+        window.addEventListener('resize', renderStage);
+        pollCloud();
+    </script>
+</body>
+
+</html>
